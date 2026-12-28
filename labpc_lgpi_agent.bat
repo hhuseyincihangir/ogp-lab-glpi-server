@@ -7,6 +7,8 @@ setlocal EnableDelayedExpansion
 :: ==============================================================================
 set "DEBUG=true"
 set "GLPI_SERVER=http://155.223.34.82:8080/front/inventory.php"
+set "GLPI_AGENT_USER=glpi"
+set "GLPI_AGENT_PASS=hxbypfGqjKBcdeD9XfOU4zk1"
 set "RR_USER=administrator"
 set "RR_PASS=REBOOT_RESTORE_SIFRENIZ"
 set "GLPI_AGENT_URL=https://github.com/glpi-project/glpi-agent/releases/download/1.22/GLPI-Agent-1.22-x64.msi"
@@ -126,7 +128,7 @@ if /i "%DEBUG%"=="true" echo [OK] MSI basariyla indirildi. >> "%LOG_FILE%"
 :: 6. GLPI AGENT'I SESSIZ KUR VE ILK ENVANTERI GONDER
 :: ==============================================================================
 echo [5/6] GLPI Agent sessizce kuruluyor...
-msiexec.exe /i "%INSTALL_MSI%" /quiet /norestart SERVER="%GLPI_SERVER%" RUNNOW=1 /L*v "%MSI_LOG%"
+msiexec.exe /i "%INSTALL_MSI%" /quiet /norestart SERVER="%GLPI_SERVER%" USER="%GLPI_AGENT_USER%" PASSWORD="%GLPI_AGENT_PASS%" RUNNOW=1 /L*v "%MSI_LOG%"
 set "MSI_ERR=%ERRORLEVEL%"
 if !MSI_ERR! neq 0 if !MSI_ERR! neq 3010 (
     echo [HATA] GLPI Agent kurulumu basarisiz^! MSI hata kodu: !MSI_ERR!
