@@ -9,7 +9,7 @@ set "DEBUG=true"
 set "GLPI_SERVER=http://155.223.34.82:8080/front/inventory.php"
 set "RR_USER=administrator"
 set "RR_PASS=REBOOT_RESTORE_SIFRENIZ"
-set "GLPI_AGENT_URL=https://github.com/glpi-project/glpi-agent/releases/download/1.10/GLPI-Agent-1.10-x64.msi"
+set "GLPI_AGENT_URL=https://github.com/glpi-project/glpi-agent/releases/download/1.22/GLPI-Agent-1.22-x64.msi"
 :: MSI_SOURCE: local = betikle ayni klasordeki MSI dosyasini kullan, download = GLPI_AGENT_URL adresinden indir
 set "MSI_SOURCE=local"
 set "MSI_LOCAL_NAME=GLPI-Agent.msi"
