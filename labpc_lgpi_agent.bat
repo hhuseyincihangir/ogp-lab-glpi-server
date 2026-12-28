@@ -55,13 +55,11 @@ for %%P in (
     if exist %%P set "RR_PATH=%%~P"
 )
 
-if not defined RR_PATH (
-    echo [UYARI] ShdCmd.exe standart yollarda bulunamadi, diskte araniyor...
-    if /i "%DEBUG%"=="true" echo [UYARI] ShdCmd.exe standart yollarda yok, arama yapiliyor... >> "%LOG_FILE%"
-    for /f "delims=" %%F in ('dir /s /b "C:\Program Files\*ShdCmd*.exe" "C:\Program Files (x86)\*ShdCmd*.exe" 2^>nul') do (
-        set "RR_PATH=%%F"
-    )
-)
+if defined RR_PATH goto :rr_found
+echo [UYARI] ShdCmd.exe standart yollarda bulunamadi, diskte araniyor...
+if /i "%DEBUG%"=="true" echo [UYARI] ShdCmd.exe standart yollarda yok, arama yapiliyor... >> "%LOG_FILE%"
+for /f "delims=" %%F in ('dir /s /b "C:\Program Files\*ShdCmd*.exe" "C:\Program Files (x86)\*ShdCmd*.exe" 2^>nul') do set "RR_PATH=%%F"
+:rr_found
 
 if not defined RR_PATH (
     echo [HATA] Reboot Restore Rx Pro ^(ShdCmd.exe^) bulunamadi^!
@@ -72,17 +70,17 @@ echo [2/6] Reboot Restore Rx Pro bulundu: "%RR_PATH%"
 if /i "%DEBUG%"=="true" echo [OK] ShdCmd.exe yolu: %RR_PATH% >> "%LOG_FILE%"
 
 :: ==============================================================================
-:: 4. REBOOT RESTORE RX PRO KORUMASINI KAPAT (/protect disable)
+:: 4. RESTORE ON DEMAND MODUNA AL (/ResMode /disable)
 :: ==============================================================================
-echo [3/6] Reboot Restore Rx Pro korumasi kapatiliyor...
-"%RR_PATH%" /protect disable /u "%RR_USER%" /p "%RR_PASS%" >> "%LOG_FILE%" 2>&1
+echo [3/6] Reboot Restore Rx Pro Restore on Demand moduna aliniyor...
+"%RR_PATH%" /ResMode /disable /u "%RR_USER%" /p "%RR_PASS%" >> "%LOG_FILE%" 2>&1
 set "RC=%ERRORLEVEL%"
 if !RC! neq 0 (
-    echo [HATA] Koruma kapatilamadi^! Kullanici adi/sifre yanlis veya yetki sorunu olabilir, hata kodu: !RC!
-    if /i "%DEBUG%"=="true" echo [HATA] /protect disable hata kodu: !RC! >> "%LOG_FILE%"
+    echo [HATA] Restore on Demand etkinlestirilemedi^! Kullanici adi/sifre yanlis veya yetki sorunu olabilir, hata kodu: !RC!
+    if /i "%DEBUG%"=="true" echo [HATA] /ResMode /disable hata kodu: !RC! >> "%LOG_FILE%"
     goto HATA_CIKIS
 )
-if /i "%DEBUG%"=="true" echo [OK] Reboot Restore Rx Pro korumasi devre disi birakildi. >> "%LOG_FILE%"
+if /i "%DEBUG%"=="true" echo [OK] Restore on Demand modu etkinlestirildi. >> "%LOG_FILE%"
 
 :: ==============================================================================
 :: 5. GLPI AGENT KURULUM DOSYASINI HAZIRLA (YEREL VEYA INDIRME)
@@ -135,9 +133,11 @@ if !MSI_ERR! neq 0 if !MSI_ERR! neq 3010 (
     if /i "%DEBUG%"=="true" echo [HATA] msiexec hata kodu: !MSI_ERR! >> "%LOG_FILE%"
     goto KORUMAYI_GERI_AC_HATA
 )
+if !MSI_ERR! equ 1641 goto :installed
 
+:installed
 :: Servisin ayaga kalkmasi ve ilk envanteri gondermesi icin 15 sn bekle
-timeout /t 15 /nobreak >nul
+timeout /t 15 /nobreak >nul 2>&1
 sc query "glpi-agent" | find "RUNNING" >nul
 set "RC=%ERRORLEVEL%"
 if !RC! neq 0 (
@@ -148,27 +148,28 @@ if /i "%DEBUG%"=="true" echo [OK] GLPI Agent kuruldu ve servis aktif edildi. >> 
 :: ==============================================================================
 :: 7. GECICI DOSYALARI TEMIZLE - LOGLAR SAKLANIR
 :: ==============================================================================
-echo [6/6] Gecici dosyalar temizleniyor, snapshot aliniyor ve koruma aciliyor...
+echo [6/6] Gecici dosyalar temizleniyor, snapshot aliniyor ve restore modu geri aciliyor...
 if exist "%TEMP_MSI%" del /f /q "%TEMP_MSI%" >nul 2>&1
 if /i "%DEBUG%"=="true" echo [OK] MSI logu saklaniyor: %MSI_LOG%>>"%LOG_FILE%"
 if /i "%DEBUG%"=="true" echo [OK] Kurulum logu saklaniyor: %LOG_FILE%>>"%LOG_FILE%"
 
 :: ==============================================================================
-:: 8. YENI SNAPSHOT AL (/update), KORUMAYI AC (/protect enable) VE REBOOT ET
+:: 8. YENI BASELINE AL (/Snapshot), RESTORE MODUNU GERI AC (/ResMode /restart) VE REBOOT ET
 :: ==============================================================================
-"%RR_PATH%" /update /u "%RR_USER%" /p "%RR_PASS%" >>"%LOG_FILE%" 2>&1
+"%RR_PATH%" /Snapshot /u "%RR_USER%" /p "%RR_PASS%" >>"%LOG_FILE%" 2>&1
 set "RC=%ERRORLEVEL%"
 if !RC! neq 0 (
-    echo [HATA] Snapshot guncellenemedi ^(/update hata kodu: !RC!^)^!
+    echo [HATA] Snapshot guncellenemedi ^(/Snapshot hata kodu: !RC!^)^!
     goto HATA_CIKIS_REBOOT_YOK
 )
-
-"%RR_PATH%" /protect enable /u "%RR_USER%" /p "%RR_PASS%" >>"%LOG_FILE%" 2>&1
+if /i "%DEBUG%"=="true" echo [OK] Yeni baseline olusturuldu. >> "%LOG_FILE%"
+"%RR_PATH%" /ResMode /restart /u "%RR_USER%" /p "%RR_PASS%" >>"%LOG_FILE%" 2>&1
 set "RC=%ERRORLEVEL%"
 if !RC! neq 0 (
-    echo [HATA] Koruma tekrar acilamadi ^(/protect enable hata kodu: !RC!^)^!
+    echo [HATA] Restore modu geri acilamadi ^(/ResMode /restart hata kodu: !RC!^)^!
     goto HATA_CIKIS_REBOOT_YOK
 )
+if /i "%DEBUG%"=="true" echo [OK] Restore on every reboot modu geri acildi. >> "%LOG_FILE%"
 
 echo [TAMAM] Tum islemler basarili^! Bilgisayar 10 saniye icinde yeniden baslatilacak...
 shutdown /r /t 10 /c "GLPI Agent kurulumu tamamlandi. Sistem yeniden baslatiliyor."
@@ -179,12 +180,8 @@ exit /b 0
 :: HATA DURUMU (FAIL-SAFE): SNAPSHOT ALINMAZ, KORUMA GERI ACILIR, LOG/BAT KALIR
 :: ==============================================================================
 :KORUMAYI_GERI_AC_HATA
-echo [GUVENLIK] Hata olustugu icin Reboot Restore Rx Pro korumasi tekrar aciliyor...
-if /i "%DEBUG%"=="true" (
-    "%RR_PATH%" /protect enable /u "%RR_USER%" /p "%RR_PASS%" >> "%LOG_FILE%" 2>&1
-) else (
-    "%RR_PATH%" /protect enable /u "%RR_USER%" /p "%RR_PASS%" >nul 2>&1
-)
+echo [GUVENLIK] Hata olustugu icin restore modu geri aciliyor...
+"%RR_PATH%" /ResMode /restart /u "%RR_USER%" /p "%RR_PASS%" >> "%LOG_FILE%" 2>&1
 
 :HATA_CIKIS
 echo.
@@ -198,6 +195,7 @@ exit /b 1
 
 :HATA_CIKIS_REBOOT_YOK
 echo.
-echo [ISLEM DURDURULDU] Snapshot veya koruma acma adiminda hata olustu. .bat dosyasi SILINMEDI.
-pause
-exit /b 1
+echo [HATA] Baseline veya restore adiminda hata olustu.
+echo [GUVENLIK] Hata olustugu icin restore modu geri aciliyor...
+"%RR_PATH%" /ResMode /restart /u "%RR_USER%" /p "%RR_PASS%" >> "%LOG_FILE%" 2>&1
+goto HATA_CIKIS
