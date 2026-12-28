@@ -1,0 +1,44 @@
+services:
+  # ---------------------------------------------------------
+  # 1. VERİTABANI SERVİSİ (MariaDB)
+  # GLPI'ın tüm bilgisayar envanterini ve tarihçe kayıtlarını tutar.
+  # ---------------------------------------------------------
+  mariadb:
+    image: mariadb:10.11                  # Kararlı ve GLPI ile tam uyumlu sürüm
+    container_name: glpi_db               # Docker içindeki sabit adı
+    restart: always                       # Bilgisayar yeniden başlarsa otomatik açılsın
+    env_file:
+      - .env
+    volumes:
+      - ./db_data:/var/lib/mysql          # Verilerin silinmemesi için yerel klasöre bağlar
+    networks:
+      - lab_net                           # Sadece GLPI ile konuşacağı izole iç ağ
+
+  # ---------------------------------------------------------
+  # 2. GLPI WEB VE ENVANTER SUNUCUSU
+  # Laboratuvar bilgisayarlarından gelen verileri karşılar.
+  # ---------------------------------------------------------
+  glpi:
+    image: diouxx/glpi:latest             # Hazır PHP + Apache + GLPI imajı
+    container_name: glpi_app              # Docker içindeki sabit adı
+    restart: always                       # PC kapanıp açıldığında otomatik başlar
+    ports:
+      - "8080:80"                         # Sol (8080): Dış/LAN portu | Sağ (80): Konteyner içi
+                                          # Erişim adresi: http://ODANIZDAKI_IP:8080
+    environment:
+      - TIMEZONE=Europe/Istanbul          # Türkiye saati (Kamera kayıtlarıyla eşleşmesi için kritik)
+      - VERSION_GLPI=12.0.3             # (İsteğe bağlı) Belirli bir sürümü sabitlemek için
+    volumes:
+      - ./glpi_data:/var/www/html/glpi    # GLPI dosyalarını ve ayarlarını bilgisayarda saklar
+    depends_on:
+      - mariadb                           # Önce veritabanının başlamasını bekler
+    networks:
+      - lab_net
+
+# ---------------------------------------------------------
+# 3. İZOLE DOCKER AĞI
+# Veritabanı dış dünyaya kapalı kalır, sadece GLPI ona ulaşır.
+# ---------------------------------------------------------
+networks:
+  lab_net:
+    driver: bridge
