@@ -77,11 +77,20 @@ if /i "%DEBUG%"=="true" echo [OK] ShdCmd.exe yolu: %RR_PATH% >> "%LOG_FILE%"
 echo [3/6] Reboot Restore Rx Pro Restore on Demand moduna aliniyor...
 "%RR_PATH%" /ResMode /disable /u "%RR_USER%" /p "%RR_PASS%" >> "%LOG_FILE%" 2>&1
 set "RC=%ERRORLEVEL%"
-if !RC! neq 0 (
-    echo [HATA] Restore on Demand etkinlestirilemedi^! Kullanici adi/sifre yanlis veya yetki sorunu olabilir, hata kodu: !RC!
-    if /i "%DEBUG%"=="true" echo [HATA] /ResMode /disable hata kodu: !RC! >> "%LOG_FILE%"
-    goto HATA_CIKIS
-)
+if !RC! equ 0 goto :resmode_ok
+echo [UYARI] Restore on Demand etkinlestirilemedi, onceki yarim kalmis koruma durumu olabilir, normalize ediliyor...
+if /i "%DEBUG%"=="true" echo [UYARI] /ResMode /disable hata kodu: !RC! >> "%LOG_FILE%"
+"%RR_PATH%" /protect enable /u "%RR_USER%" /p "%RR_PASS%" >> "%LOG_FILE%" 2>&1
+set "RC=%ERRORLEVEL%"
+if !RC! neq 0 goto :resmode_fail
+"%RR_PATH%" /ResMode /disable /u "%RR_USER%" /p "%RR_PASS%" >> "%LOG_FILE%" 2>&1
+set "RC=%ERRORLEVEL%"
+if !RC! equ 0 goto :resmode_ok
+:resmode_fail
+echo [HATA] Restore on Demand etkinlestirilemedi^! Kullanici adi/sifre yanlis veya koruma durumu bozuk olabilir, hata kodu: !RC!
+if /i "%DEBUG%"=="true" echo [HATA] /ResMode /disable hata kodu: !RC! >> "%LOG_FILE%"
+goto HATA_CIKIS
+:resmode_ok
 if /i "%DEBUG%"=="true" echo [OK] Restore on Demand modu etkinlestirildi. >> "%LOG_FILE%"
 
 :: ==============================================================================
@@ -128,7 +137,7 @@ if /i "%DEBUG%"=="true" echo [OK] MSI basariyla indirildi. >> "%LOG_FILE%"
 :: 6. GLPI AGENT'I SESSIZ KUR VE ILK ENVANTERI GONDER
 :: ==============================================================================
 echo [5/6] GLPI Agent sessizce kuruluyor...
-msiexec.exe /i "%INSTALL_MSI%" /quiet /norestart SERVER="%GLPI_SERVER%" USER="%GLPI_AGENT_USER%" PASSWORD="%GLPI_AGENT_PASS%" RUNNOW=1 /L*v "%MSI_LOG%"
+msiexec.exe /i "%INSTALL_MSI%" /quiet /norestart SERVER="%GLPI_SERVER%" USER="%GLPI_AGENT_USER%" PASSWORD="%GLPI_AGENT_PASS%" EXECMODE=1 RUNNOW=1 /L*v "%MSI_LOG%"
 set "MSI_ERR=%ERRORLEVEL%"
 if !MSI_ERR! neq 0 if !MSI_ERR! neq 3010 (
     echo [HATA] GLPI Agent kurulumu basarisiz^! MSI hata kodu: !MSI_ERR!
@@ -138,22 +147,31 @@ if !MSI_ERR! neq 0 if !MSI_ERR! neq 3010 (
 if !MSI_ERR! equ 1641 goto :installed
 
 :installed
-:: Servisin ayaga kalkmasi ve ilk envanteri gondermesi icin 15 sn bekle
+:: Servisin ayaga kalkmasi ve yeni yapilandirmanin uygulanmasi icin servisi yeniden baslat
 timeout /t 15 /nobreak >nul 2>&1
 sc query "glpi-agent" | find "RUNNING" >nul
 set "RC=%ERRORLEVEL%"
+if !RC! neq 0 goto :service_start
+net stop "glpi-agent" >> "%LOG_FILE%" 2>&1
+timeout /t 3 /nobreak >nul 2>&1
+:service_start
+sc config "glpi-agent" start= auto >> "%LOG_FILE%" 2>&1
+net start "glpi-agent" >> "%LOG_FILE%" 2>&1
+timeout /t 5 /nobreak >nul 2>&1
+sc query "glpi-agent" | find "RUNNING" >nul
+set "RC=%ERRORLEVEL%"
 if !RC! neq 0 (
-    net start "glpi-agent" >> "%LOG_FILE%" 2>&1
+    echo [HATA] GLPI Agent servisi baslatilamadi.
+    if /i "%DEBUG%"=="true" echo [HATA] Servis baslatilamadi, kurulum dogrulanamadi. >> "%LOG_FILE%"
+    goto KORUMAYI_GERI_AC_HATA
 )
 if /i "%DEBUG%"=="true" echo [OK] GLPI Agent kuruldu ve servis aktif edildi. >> "%LOG_FILE%"
 
 :: ==============================================================================
-:: 7. GECICI DOSYALARI TEMIZLE - LOGLAR SAKLANIR
+:: 7. GECICI DOSYALARI TEMIZLE - LOGLAR BASARI SONRASI SILINIR
 :: ==============================================================================
 echo [6/6] Gecici dosyalar temizleniyor, snapshot aliniyor ve restore modu geri aciliyor...
 if exist "%TEMP_MSI%" del /f /q "%TEMP_MSI%" >nul 2>&1
-if /i "%DEBUG%"=="true" echo [OK] MSI logu saklaniyor: %MSI_LOG%>>"%LOG_FILE%"
-if /i "%DEBUG%"=="true" echo [OK] Kurulum logu saklaniyor: %LOG_FILE%>>"%LOG_FILE%"
 
 :: ==============================================================================
 :: 8. YENI BASELINE AL (/Snapshot), RESTORE MODUNU GERI AC (/ResMode /restart) VE REBOOT ET
@@ -172,6 +190,12 @@ if !RC! neq 0 (
     goto HATA_CIKIS_REBOOT_YOK
 )
 if /i "%DEBUG%"=="true" echo [OK] Restore on every reboot modu geri acildi. >> "%LOG_FILE%"
+
+echo [OK] Kurulum dosyalari temizleniyor: MSI ve log dosyalari siliniyor.
+if exist "%TEMP_MSI%" del /f /q "%TEMP_MSI%" >nul 2>&1
+if exist "%LOCAL_MSI%" del /f /q "%LOCAL_MSI%" >nul 2>&1
+if exist "%MSI_LOG%" del /f /q "%MSI_LOG%" >nul 2>&1
+if exist "%LOG_FILE%" del /f /q "%LOG_FILE%" >nul 2>&1
 
 echo [TAMAM] Tum islemler basarili^! Bilgisayar 10 saniye icinde yeniden baslatilacak...
 shutdown /r /t 10 /c "GLPI Agent kurulumu tamamlandi. Sistem yeniden baslatiliyor."
