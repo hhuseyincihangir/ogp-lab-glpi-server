@@ -7,6 +7,8 @@ setlocal EnableDelayedExpansion
 :: Mevcut sistem durumunu yeni baseline olarak kaydeder.
 :: Parola: ayni klasordeki rr.env dosyasindan okunur, yoksa asagidaki degerler.
 :: =============================================================================
+:: NOT: Ayni klasorde rr.env varsa RR_USER ve RR_PASS degerleri rr.env dosyasindaki
+:: degerlerle degistirilir. rr.env yoksa asagidaki varsayilanlar kullanilir.
 set "RR_USER=administrator"
 set "RR_PASS=REBOOT_RESTORE_SIFRENIZ"
 

@@ -9,6 +9,8 @@ set "DEBUG=true"
 set "GLPI_SERVER=http://155.223.34.82:8080/front/inventory.php"
 set "GLPI_AGENT_USER=glpi"
 set "GLPI_AGENT_PASS=hxbypfGqjKBcdeD9XfOU4zk1"
+:: NOT: Ayni klasorde rr.env varsa RR_USER ve RR_PASS degerleri rr.env dosyasindaki
+:: degerlerle degistirilir. rr.env yoksa asagidaki varsayilanlar kullanilir.
 set "RR_USER=administrator"
 set "RR_PASS=REBOOT_RESTORE_SIFRENIZ"
 set "GLPI_AGENT_URL=https://github.com/glpi-project/glpi-agent/releases/download/1.22/GLPI-Agent-1.22-x64.msi"
