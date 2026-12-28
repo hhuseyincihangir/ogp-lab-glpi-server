@@ -23,6 +23,16 @@ set "LOCAL_MSI=%SCRIPT_DIR%%MSI_LOCAL_NAME%"
 set "TEMP_MSI=%TEMP%\GLPI-Agent.msi"
 set "INSTALL_MSI="
 
+set "RR_ENV_FILE=%SCRIPT_DIR%rr.env"
+if exist "%RR_ENV_FILE%" goto :rr_env_load
+goto :rr_env_done
+:rr_env_load
+for /f "usebackq tokens=1,* delims==" %%a in ("%RR_ENV_FILE%") do (
+    if /i "%%a"=="RR_USER" set "RR_USER=%%b"
+    if /i "%%a"=="RR_PASS" set "RR_PASS=%%b"
+)
+:rr_env_done
+
 if /i "%DEBUG%"=="true" (
     echo ================================================== > "%LOG_FILE%"
     echo [%DATE% %TIME%] Kurulum Basladi - PC: %COMPUTERNAME% >> "%LOG_FILE%"
